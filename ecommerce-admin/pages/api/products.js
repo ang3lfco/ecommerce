@@ -1,9 +1,11 @@
 import { mongooseConnect } from "@/lib/mongoose";
 import { Product } from "@/models/Product";
 import mongoose from "mongoose";
+import { isAdminRequest} from "./auth/[...nextauth]";
 
 export default async function handle(req, res){
     const {method} = req;
+    await isAdminRequest(req, res);
     await mongooseConnect();
 
     if(method === 'GET'){
