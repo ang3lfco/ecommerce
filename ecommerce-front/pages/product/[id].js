@@ -62,9 +62,15 @@ export default function ProductPage({product}){
 }
 
 export async function getServerSideProps(context){
-    await mongooseConnect();
     const {id} = context.query;
+    if(!/^[a-f\d]{24}$/i.test(id)){
+        return {notFound: true};
+    }
+    await mongooseConnect();
     const product = await Product.findById(id);
+    if(!product){
+        return {notFound: true};
+    }
     return{
         props: {
             product: JSON.parse(JSON.stringify(product)),

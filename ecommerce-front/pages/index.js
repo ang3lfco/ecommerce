@@ -8,7 +8,7 @@ export default function HomePage({featuredProduct, newProducts}){
   return(
     <div>
       <Header />
-      <Featured product={featuredProduct} />
+      {featuredProduct && <Featured product={featuredProduct} />}
       <NewProducts products={newProducts}/>
     </div>
   );
@@ -17,8 +17,8 @@ export default function HomePage({featuredProduct, newProducts}){
 export async function getServerSideProps(){
   const featuredProductId = '669879b013271ec875d0f75d';
   await mongooseConnect();
-  const featuredProduct = await Product.findById(featuredProductId);
   const newProducts = await Product.find({}, null, {sort: {'_id': -1}, limit:10});
+  const featuredProduct = (await Product.findById(featuredProductId)) || newProducts[0] || null;
   return{
     props: {
       featuredProduct: JSON.parse(JSON.stringify(featuredProduct)),
