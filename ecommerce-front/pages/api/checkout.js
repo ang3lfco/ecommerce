@@ -10,6 +10,16 @@ export default async function handler(req, res){
     }
     
     const {name, email, city, postalCode, streetAddress, country, cartProducts} = req.body;
+    
+    const idRegex = /^[a-f\d]{24}$/i;
+    const fields = [name, email, city, postalCode, streetAddress, country];
+    if(!fields.every(v => typeof v === 'string' && v.trim())){
+        return res.status(400).json('missing required fields');
+    }
+    if(!Array.isArray(cartProducts) || cartProducts.length === 0 || !cartProducts.every(id => typeof id == 'string' && idRegex.test(id))){
+        return res.status(400).json({error: 'Invalid cart'});
+    }
+    
     await mongooseConnect();
     const productsIds = cartProducts;
     const uniqueIds = [...new Set(productsIds)];
@@ -30,19 +40,31 @@ export default async function handler(req, res){
             });
         }
     }
+
+    if(line_items.length === 0){
+        return res.status(400).json({error: 'No valid product'});
+    }
+
     const orderDoc = await Order.create({
         line_items, name, email, city, postalCode, streetAddress, country, paid:false,
     });
 
-    const session = await stripe.checkout.sessions.create({
-        line_items,
-        mode: 'payment',
-        customer_email: email,
-        success_url: process.env.PUBLIC_URL+'/cart?success=1',
-        cancel_url: process.env.PUBLIC_URL+'/cart?canceled=1',
-        metadata: {orderId:orderDoc._id.toString(), test:'ok'},
-    });
-    res.json({
-        url:session.url,
-    });
+    try{
+        const session = await stripe.checkout.sessions.create({
+            line_items,
+            mode: 'payment',
+            customer_email: email,
+            success_url: process.env.PUBLIC_URL+'/cart?success=1',
+            cancel_url: process.env.PUBLIC_URL+'/cart?canceled=1',
+            metadata: {
+                orderId:orderDoc._id.toString(), 
+                test:'ok'
+            },
+        });
+        return res.json({url:session.url,});
+    }
+    catch(err){
+        await Order.findByIdAndDelete(orderDoc._id);
+        return res.status(500).json({error: 'Stripe checkout session creation failed'});
+    }
 }
