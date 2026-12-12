@@ -4,18 +4,24 @@ export const CartContext = createContext({});
 
 export function CartContextProvider({children}){
     const ls = typeof window !== "undefined" ? window.localStorage : null;
-    const defaultProducts = ls ? JSON.parse(ls.getItem('cart')) : [];
     const [cartProducts, setCartProducts] = useState([]);
+    const [loaded, setLoaded] = useState(false);
+    
     useEffect(() => {
-        if(cartProducts?.length > 0){
+        try{
+            const saved = ls?.getItem('cart');
+            if(saved){
+                setCartProducts(JSON.parse(saved));
+            }
+        }
+        catch(e){}
+        setLoaded(true);
+    },[]);
+    useEffect(() => {
+        if(loaded){
             ls?.setItem('cart', JSON.stringify(cartProducts));
         }
-    },[cartProducts]);
-    useEffect(() => {
-        if(ls && ls.getItem('cart')){
-            setCartProducts(JSON.parse(ls.getItem('cart')));
-        }
-    }, []);
+    }, [cartProducts, loaded]);
     function addProduct(productId){
         setCartProducts(prev => [...prev, productId]);
     }
@@ -23,7 +29,8 @@ export function CartContextProvider({children}){
         setCartProducts(prev => {
             const pos = prev.indexOf(productId);
             if(pos !== -1){
-                return prev.filter((value, index) => index !== pos);
+                // return prev.filter((value, index) => index !== pos);
+                return prev.filter((_, index) => index !== pos);
             }
             return prev;
         });
