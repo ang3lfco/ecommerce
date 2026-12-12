@@ -1,5 +1,4 @@
 import multiparty from 'multiparty';
-import { resolve } from 'styled-jsx/css';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import fs from 'fs';
 import mime from 'mime-types';
@@ -7,6 +6,8 @@ import { mongooseConnect } from '@/lib/mongoose';
 import { isAdminRequest } from './auth/[...nextauth]';
 
 const bucketName = 'ang3lfco-next-ecommerce';
+const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const maxSize = 5 * 1024 * 1024;
 
 export default async function handle(req, res){
     await mongooseConnect();
@@ -27,19 +28,28 @@ export default async function handle(req, res){
             secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
         },
     });
-    const links = [];
+    if(!files.file?.length){
+        return res.status(400).json({error: 'No files uploaded'});
+    }
     for(const file of files.file){
-        const ext = file.originalFilename.split('.').pop();
-        const newFilename = Date.now() + '.' + ext;
+        const type = mime.lookup(file.originalFilename);
+        if(!allowedTypes.includes(type) || file.size > maxSize){
+            return res.status(400).json({error: 'Invalid file type or size'});
+        }
+    }
+
+    const links = [];
+    for(const [i, file] of files.file.entries()){
+        const type = mime.lookup(file.originalFilename);
+        const newFilename = `${Date.now()}-${i}.${mime.extension(type)}`;
         await client.send(new PutObjectCommand({
             Bucket: bucketName,
             Key: newFilename,
             Body: fs.readFileSync(file.path),
             ACL: 'public-read',
-            ContentType: mime.lookup(file.path),
+            ContentType: type,
         }));
-        const link = `https://${bucketName}.s3.amazonaws.com/${newFilename}`;
-        links.push(link);
+        links.push(`https://${bucketName}.s3.amazonaws.com/${newFilename}`);
     }
     return res.json({links});
 }
