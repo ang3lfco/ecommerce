@@ -64,6 +64,7 @@ const ButtonsWrapper = styled.div`
 
 export default function Featured({product}){
     const {addProduct} = useContext(CartContext);
+    const hasOptions = product.sizes?.length > 0 || product.colors?.length > 0;
     function addFeaturedToCart(){
         addProduct(product._id);
     }
@@ -79,15 +80,19 @@ export default function Featured({product}){
                             </Desc>
                             <ButtonsWrapper>
                                 <ButtonLink href={'/product/'+product._id} outline={1} white={1} size="l">Read more</ButtonLink>
-                                <Button primary={1} size="l" onClick={addFeaturedToCart}>
-                                    <CartIcon/>
-                                    Add to cart
-                                </Button>
+                                {hasOptions ? (
+                                    <ButtonLink href={'/product/'+product._id} primary={1} size="l">Choose options</ButtonLink>
+                                ) : (
+                                    <Button primary={1} size="l" onClick={addFeaturedToCart}>
+                                        <CartIcon/>
+                                        Add to cart
+                                    </Button>
+                                )}
                             </ButtonsWrapper>
                         </div>
                     </Column>
                     <Column>
-                        <img src="https://ang3lfco-next-ecommerce.s3.amazonaws.com/1722298667898.png" alt=""/>
+                        <img src={product.images?.[0]} alt={product.title}/>
                     </Column>
                 </ColumnsWrapper>
                 

@@ -3,43 +3,41 @@ import { createContext, useEffect, useState } from "react";
 export const CartContext = createContext({});
 
 export function CartContextProvider({children}){
-    const ls = typeof window !== "undefined" ? window.localStorage : null;
     const [cartProducts, setCartProducts] = useState([]);
     const [loaded, setLoaded] = useState(false);
-    
+
     useEffect(() => {
         try{
-            const saved = ls?.getItem('cart');
-            if(saved){
-                setCartProducts(JSON.parse(saved));
+            const saved = JSON.parse(window.localStorage.getItem('cart'));
+            if(Array.isArray(saved)){
+                setCartProducts(saved.filter(item => item?.id));
             }
         }
         catch(e){}
         setLoaded(true);
     },[]);
+
     useEffect(() => {
         if(loaded){
-            ls?.setItem('cart', JSON.stringify(cartProducts));
+            window.localStorage.setItem('cart', JSON.stringify(cartProducts));
         }
     }, [cartProducts, loaded]);
-    function addProduct(productId){
-        setCartProducts(prev => [...prev, productId]);
+
+    function addProduct(id, size='', color=''){
+        setCartProducts(prev => [...prev, {id, size, color}]);
     }
-    function removeProduct(productId){
+    function removeProduct(id, size='', color=''){
         setCartProducts(prev => {
-            const pos = prev.indexOf(productId);
-            if(pos !== -1){
-                // return prev.filter((value, index) => index !== pos);
-                return prev.filter((_, index) => index !== pos);
-            }
-            return prev;
+            const pos = prev.findIndex(i => i.id === id && i.size === size && i.color === color);
+            return pos === -1 ? prev : prev.filter((_, index) => index !== pos);
         });
     }
     function clearCart(){
         setCartProducts([]);
     }
+
     return(
-        <CartContext.Provider value={{cartProducts, setCartProducts, addProduct, removeProduct, clearCart}}>
+        <CartContext.Provider value={{cartProducts, loaded, setCartProducts, addProduct, removeProduct, clearCart}}>
             {children}
         </CartContext.Provider>
     );

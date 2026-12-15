@@ -4,6 +4,7 @@ import CartIcon from "./icons/CartIcon";
 import Link from "next/link";
 import { useContext } from "react";
 import { CartContext } from "./CartContext";
+import ButtonLink from "./ButtonLink";
 
 const ProductWrapper = styled.div`
 
@@ -57,9 +58,11 @@ const Price = styled.div`
     }
 `;
 
-export default function ProductBox({_id, title, description, price, images}){
+export default function ProductBox({_id, title, description, price, images, sizes, colors}){
     const {addProduct} = useContext(CartContext);
+    const hasOptions = sizes?.length > 0 || colors?.length > 0;
     const url = '/product/'+_id;
+    
     return(
         <ProductWrapper>
             <WhiteBox href={url}>
@@ -71,7 +74,11 @@ export default function ProductBox({_id, title, description, price, images}){
                 <Title href={url}>{title}</Title>
                 <PriceRow>
                     <Price>${price}</Price>
-                    <Button block onClick={() => addProduct(_id)} primary="true" outline="true"><CartIcon/>Add to cart</Button>
+                    {hasOptions ? (
+                        <ButtonLink href={url} block={1} primary={1} outline={1}>Choose options</ButtonLink>
+                    ) : (
+                        <Button block onClick={() => addProduct(_id)} primary={1} outline={1}><CartIcon/>Add to cart</Button>
+                    )}
                 </PriceRow>
             </ProductInfoBox>
         </ProductWrapper>

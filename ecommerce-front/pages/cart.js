@@ -16,7 +16,6 @@ const ColumnsWrapper = styled.div`
     }
     gap: 40px;
     margin-top: 40px;
-    
 `;
 
 const ProductInfoCell = styled.td`
@@ -69,7 +68,7 @@ const CityHolder = styled.div`
 `;
 
 export default function CartPage(){
-    const {cartProducts, addProduct, removeProduct, clearCart} = useContext(CartContext);
+    const {cartProducts, loaded, addProduct, removeProduct, clearCart} = useContext(CartContext);
     const [products, setProducts] = useState([]);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -81,9 +80,10 @@ export default function CartPage(){
     
     useEffect(() => {
         if(cartProducts.length > 0){
-            axios.post('/api/cart', {ids:cartProducts}).then(response => {
+            const ids = [...new Set(cartProducts.map(item => item.id))];
+            axios.post('/api/cart', {ids}).then(response => {
                 setProducts(response.data);
-            })
+            });
         }
         else{
             setProducts([]);
@@ -91,35 +91,37 @@ export default function CartPage(){
     }, [cartProducts]);
 
     useEffect(() => {
-        if(typeof window === 'undefined'){
-            return;
-        }
-        if(window?.location.href.includes('success')){
+        if(loaded && window.location.href.includes('success')){
             setIsSuccess(true);
             clearCart();
         }
-    }, []);
-    function moreOfThisProduct(id){
-        addProduct(id);
-    }
+    }, [loaded]);
 
-    function lessOfThisProduct(id){
-        removeProduct(id);
-    }
+    // agrupa las unidades iguales en una fila
+    const rows = Object.values(cartProducts.reduce((acc, {id, size, color}) => {
+        const key = `${id}|${size}|${color}`;
+        acc[key] ??= {key, id, size, color, quantity: 0};
+        acc[key].quantity++;
+        return acc;
+    }, {}));
 
     async function goToPayment(){
-        const response = await axios.post('/api/checkout', {
-            name, email, city, postalCode, streetAddress, country, cartProducts
-        });
-        if(response.data.url){
-            window.location = response.data.url;
+        try{
+            const response = await axios.post('/api/checkout', {
+                name, email, city, postalCode, streetAddress, country, cartProducts
+            });
+            if(response.data.url){
+                window.location = response.data.url;
+            }
+        }
+        catch(e){
+            alert('Could not start payment. Check your details and cart options.');
         }
     }
 
     let total = 0;
-    for(const productId of cartProducts){
-        const price = products.find(p => p._id === productId)?.price || 0;
-        total += price;
+    for(const item of cartProducts){
+        total += products.find(p => p._id === item.id)?.price || 0;
     }
 
     if(isSuccess){
@@ -161,26 +163,28 @@ export default function CartPage(){
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {products.map(product => (
-                                        <tr key={product._id}>
-                                            <ProductInfoCell>
-                                                <ProductImageBox>
-                                                    <img src={product.images[0]} alt=""/>
-                                                </ProductImageBox>
-                                                {product.title}
-                                            </ProductInfoCell>
-                                            <td>
-                                                <Button onClick={() => lessOfThisProduct(product._id)}>-</Button>
-                                                <QuantityLavel>
-                                                    {cartProducts.filter(id => id === product._id).length}
-                                                </QuantityLavel>
-                                                <Button onClick={() => moreOfThisProduct(product._id)}>+</Button>
-                                            </td>
-                                            <td>
-                                                ${cartProducts.filter(id => id === product._id).length * product.price}
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {rows.map(({key, id, size, color, quantity}) => {
+                                        const product = products.find(p => p._id === id);
+                                        if(!product) return null;
+                                        return(
+                                            <tr key={key}>
+                                                <ProductInfoCell>
+                                                    <ProductImageBox>
+                                                        <img src={product.images[0]} alt=""/>
+                                                    </ProductImageBox>
+                                                    {product.title}
+                                                    {size && <div>Size: {size}</div>}
+                                                    {color && <div>Color: {color}</div>}
+                                                </ProductInfoCell>
+                                                <td>
+                                                    <Button onClick={() => removeProduct(id, size, color)}>-</Button>
+                                                    <QuantityLavel>{quantity}</QuantityLavel>
+                                                    <Button onClick={() => addProduct(id, size, color)}>+</Button>
+                                                </td>
+                                                <td>${quantity * product.price}</td>
+                                            </tr>
+                                        );
+                                    })}
                                     <tr>
                                         <td></td>
                                         <td>Total: </td>
@@ -201,7 +205,6 @@ export default function CartPage(){
                                 </CityHolder>
                                 <Input type="text" placeholder="Street address" value={streetAddress} name="streetAddress" onChange={ev => setStreetAddress(ev.target.value)}/>
                                 <Input type="text" placeholder="Country" value={country} name="country" onChange={ev => setCountry(ev.target.value)}/>
-                                <input type="hidden" name="products" value={cartProducts.join(',')} />
                                 <Button black block onClick={goToPayment}>Continue to payment</Button>
                         </Box>
                     )}

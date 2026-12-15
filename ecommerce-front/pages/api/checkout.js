@@ -10,39 +10,47 @@ export default async function handler(req, res){
     }
     
     const {name, email, city, postalCode, streetAddress, country, cartProducts} = req.body;
-    
+
     const idRegex = /^[a-f\d]{24}$/i;
     const fields = [name, email, city, postalCode, streetAddress, country];
     if(!fields.every(v => typeof v === 'string' && v.trim())){
         return res.status(400).json('missing required fields');
     }
-    if(!Array.isArray(cartProducts) || cartProducts.length === 0 || !cartProducts.every(id => typeof id == 'string' && idRegex.test(id))){
+    const isValidItem = item => typeof item?.id === 'string' && idRegex.test(item.id)
+        && typeof item.size === 'string' && typeof item.color === 'string';
+    if(!Array.isArray(cartProducts) || cartProducts.length === 0 || !cartProducts.every(isValidItem)){
         return res.status(400).json({error: 'Invalid cart'});
     }
-    
-    await mongooseConnect();
-    const productsIds = cartProducts;
-    const uniqueIds = [...new Set(productsIds)];
-    const productsInfos = await Product.find({_id:uniqueIds});
 
-    let line_items = [];
-    for(const productId of uniqueIds){
-        const productInfo = productsInfos.find(p => p._id.toString() === productId);
-        const quantity = productsIds.filter(id => id === productId)?.length || 0;
-        if(quantity > 0 && productInfo){
-            line_items.push({
-                quantity,
-                price_data: {
-                    currency: 'USD',
-                    product_data: {name: productInfo.title},
-                    unit_amount: Math.round(productInfo.price * 100),
-                }
-            });
-        }
+    await mongooseConnect();
+    const productsInfos = await Product.find({_id: {$in: cartProducts.map(i => i.id)}});
+
+    const groups = new Map();
+    for(const {id, size, color} of cartProducts){
+        const key = JSON.stringify([id, size, color]);
+        const group = groups.get(key) || {id, size, color, quantity: 0};
+        group.quantity++;
+        groups.set(key, group);
     }
 
-    if(line_items.length === 0){
-        return res.status(400).json({error: 'No valid product'});
+    const isValidOption = (selected, available = []) =>
+        available.length ? available.includes(selected) : selected === '';
+
+    const line_items = [];
+    for(const {id, size, color, quantity} of groups.values()){
+        const product = productsInfos.find(p => p._id.toString() === id);
+        if(!product || !isValidOption(size, product.sizes) || !isValidOption(color, product.colors)){
+            return res.status(400).json({error: 'Product or option not available'});
+        }
+        const options = [size && `Size: ${size}`, color && `Color: ${color}`].filter(Boolean).join(', ');
+        line_items.push({
+            quantity,
+            price_data: {
+                currency: 'USD',
+                product_data: {name: options ? `${product.title} (${options})` : product.title},
+                unit_amount: Math.round(product.price * 100),
+            }
+        });
     }
 
     const orderDoc = await Order.create({

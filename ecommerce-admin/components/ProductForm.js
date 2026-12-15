@@ -5,12 +5,16 @@ import { useEffect, useState } from "react";
 import Spinner from "./Spinner";
 import { ReactSortable } from "react-sortablejs";
 
-export default function ProductForm({ _id, title:existingTitle, description:existingDescription, price:existingPrice, images:existingImages, category:assignedCategory, properties:assignedProperties}){
+const parseList = text => [...new Set(text.split(',').map(v => v.trim()).filter(Boolean))];
+
+export default function ProductForm({ _id, title:existingTitle, description:existingDescription, price:existingPrice, images:existingImages, category:assignedCategory, properties:assignedProperties, sizes:existingSizes, colors:existingColors}){
     const [title, setTitle] = useState(existingTitle || '');
     const [description, setDescription] = useState(existingDescription || '');
     const [category, setCategory] = useState(assignedCategory || '');
     const [productProperties, setProductProperties] = useState(assignedProperties || {});
     const [price, setPrice] = useState(existingPrice || '');
+    const [sizes, setSizes] = useState(existingSizes?.join(', ') || '');
+    const [colors, setColors] = useState(existingColors?.join(', ') || '');
     const [goToProducts, setGoToProducts] = useState(false);
     const [images, setImages] = useState(existingImages || []);
     const [isUploading, setIsUploading] = useState(false);
@@ -26,7 +30,7 @@ export default function ProductForm({ _id, title:existingTitle, description:exis
     //fetch or axios
     async function saveProduct(ev){
         ev.preventDefault();
-        const data = {title, description, price, images, category, properties:productProperties};
+        const data = {title, description, price, images, category, properties:productProperties, sizes: parseList(sizes), colors: parseList(colors)};
         if(_id){
             await axios.put('/api/products', {...data, _id}); //update
         }
@@ -109,6 +113,10 @@ export default function ProductForm({ _id, title:existingTitle, description:exis
                     </div>
                 </div>
             ))}
+            <label>Sizes (comma separated)</label>
+            <input type="text" placeholder="S, M, L" value={sizes} onChange={ev => setSizes(ev.target.value)}/>
+            <label>Colors (comma separated)</label>
+            <input type="text" placeholder="Blue, White, Black, Pink" value={colors} onChange={ev => setColors(ev.target.value)}/>
             <label>Photos</label>
             <div className="mb-2 flex flex-wrap gap-1">
                 <ReactSortable list={images} className="flex flex-wrap gap-1" setList={updateImagesOrder}>

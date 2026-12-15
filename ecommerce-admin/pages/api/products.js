@@ -17,13 +17,13 @@ export default async function handle(req, res){
         }
     }
     if(method === 'POST'){
-        const {title, description, price, images, category, properties} = req.body;
-        const productDoc = await Product.create({title, description, price, images, category})
+        const {title, description, price, images, category, properties, sizes, colors} = req.body;
+        const productDoc = await Product.create({title, description, price, images, category: category || undefined, properties, sizes, colors})
         res.json(productDoc);
     }
     if(method === 'PUT'){
-        const {title, description, price, images, category, properties, _id} = req.body;
-        await Product.updateOne({_id}, {title, description, price, images, category, properties});
+        const {title, description, price, images, category, properties, sizes, colors, _id} = req.body;
+        await Product.updateOne({_id}, {title, description, price, images, category: category || null, properties, sizes, colors});
         res.json(true);
     }
     if(method === 'DELETE'){
